@@ -2,38 +2,40 @@ from machine import Pin, I2C
 import micropython
 import ssd1306
 
-# --- Fonts
 from Fonts.BoldTiny import BoldTiny
 
-# --- Setup I2C and OLED ---
+# Setup I2C and OLED
 i2c = I2C(0, scl=Pin(6), sda=Pin(5), freq=400000)
 oled = ssd1306.SSD1306_I2C(72, 40, i2c)
 
-# --- Draw text ---
-@micropython.native # Extra perfomance boost
+
+@micropython.native
 def draw_text(oled, x, y, text, font_dict, spacing=1):
     pixel = oled.pixel
+    fallback = font_dict.get(' ')
 
     for c in text:
-        bitmap = font_dict.get(c, font_dict.get(' ', []))
-        if not bitmap:
+        glyph = font_dict.get(c, fallback)
+        if not glyph:
             continue
 
-        height = len(bitmap)
-        width = len(bitmap[0])
+        width, bitmap = glyph
+        first_bit = 1 << (width - 1)
 
-        for row in range(height):
+        for row in range(len(bitmap)):
             line = bitmap[row]
+            bit = first_bit
+
             for col in range(width):
-                # Only call pixel if '1'
-                if line[col] == '1':
+                if line & bit:
                     pixel(x + col, y + row, 1)
+                bit >>= 1
+
         x += width + spacing
 
-# --- Example ---
-while True: 
+
+while True:
     oled.fill(0)
     draw_text(oled, 0, 0, "Hello World!", BoldTiny)
     draw_text(oled, 0, 10, "123456789", BoldTiny)
     oled.show()
-
